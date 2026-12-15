@@ -10,14 +10,13 @@ OutputBaseFilename=RuthlessSetup
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 WizardStyle=modern
-UninstallDisplayIcon={app}\ruthless.exe
-; The installer is built after ruthless.exe has been compiled.
+UninstallDisplayIcon={app}\Ruthless.exe
 [Files]
-Source: "ruthless.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Ruthless.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{autoprograms}\Ruthless"; Filename: "{app}\ruthless.exe"
-Name: "{autodesktop}\Ruthless"; Filename: "{app}\ruthless.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Ruthless"; Filename: "{app}\Ruthless.exe"
+Name: "{autodesktop}\Ruthless"; Filename: "{app}\Ruthless.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
 [Run]
-Filename: "{app}\ruthless.exe"; Description: "Launch Ruthless"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Ruthless.exe"; Description: "Launch Ruthless"; Flags: postinstall nowait skipifsilent
