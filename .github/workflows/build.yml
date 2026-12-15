@@ -3,7 +3,11 @@ name: Build Ruthless Setup
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -12,18 +16,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Compile
         shell: cmd
-        run: cl /nologo /O2 /EHsc /MT /std:c++17 ruthless.cpp /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib d3dcompiler.lib user32.lib gdi32.lib shell32.lib advapi32.lib powrprof.lib winmm.lib
+        run: cl /nologo /O2 /EHsc /MT /std:c++17 /Fe:Ruthless.exe ruthless.cpp /link /SUBSYSTEM:WINDOWS /MACHINE:X64 d3d11.lib dxgi.lib d3dcompiler.lib user32.lib gdi32.lib shell32.lib advapi32.lib powrprof.lib winmm.lib
+
+      - name: Install Inno Setup
+        shell: cmd
+        run: choco install innosetup --yes --no-progress
 
       - name: Make installer
         shell: cmd
-        run: |
-          choco install innosetup -y --no-progress
-          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
 
       - uses: actions/upload-artifact@v4
         with:
           name: RuthlessSetup
-          path: RuthlessSetup.exe
+          path: |
+            Ruthless.exe
+            RuthlessSetup.exe
+          if-no-files-found: error

@@ -1,5 +1,7 @@
 // FrameGen: D3D11 frame generation (Windows 10 2004+). F10 = quit.
 #define NOMINMAX
+#define WINVER 0x0A00
+#define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -12,6 +14,7 @@
 #include <filesystem>
 #include <chrono>
 #include <cstdlib>
+#include <initializer_list>
 #include <system_error>
 using Microsoft::WRL::ComPtr;
 
@@ -23,7 +26,7 @@ Texture2D<float4> Prev : register(t0);
 Texture2D<float4> Cur : register(t1);
 Texture2D<float2> Motion : register(t2);
 RWTexture2D<float2> MotionOut : register(u0);
-RWTexture2D<float4> Out : register(u0);
+RWTexture2D<float4> Out : register(u1);
 SamplerState Lin : register(s0);
 cbuffer C : register(b0) { float T; float3 pad; };
 
@@ -58,9 +61,11 @@ void Estimate(uint3 id : SV_DispatchThreadID) {
 
 [numthreads(8, 8, 1)]
 void Interpolate(uint3 id : SV_DispatchThreadID) {
-    float2 size; Out.GetDimensions(size.x, size.y);
+    uint width, height; Out.GetDimensions(width, height);
+    float2 size = float2(width, height);
     float2 uv = (id.xy + 0.5) / size;
-    float2 mw; Motion.GetDimensions(mw.x, mw.y);
+    uint motionWidth, motionHeight; Motion.GetDimensions(motionWidth, motionHeight);
+    float2 mw = float2(motionWidth, motionHeight);
     float2 d = Motion.SampleLevel(Lin, (id.xy + 0.5) / (mw * 8.0), 0) / size;
     float4 a = Prev.SampleLevel(Lin, uv - d * T, 0);
     float4 b = Cur.SampleLevel(Lin, uv + d * (1 - T), 0);
@@ -154,17 +159,17 @@ static void RunEngine(HINSTANCE inst) {
     ctx->CSSetSamplers(0, 1, sampler.GetAddressOf());
     ctx->CSSetConstantBuffers(0, 1, cb.GetAddressOf());
 
-    auto run = [&](ID3D11ComputeShader* cs, ID3D11UnorderedAccessView* uav,
+    auto run = [&](ID3D11ComputeShader* cs, ID3D11UnorderedAccessView* uav, UINT uavSlot,
                    ID3D11ShaderResourceView* mv, UINT w, UINT h) {
         ID3D11ShaderResourceView* in[3] = { prev.srv.Get(), cur.srv.Get(), mv };
         ctx->CSSetShader(cs, 0, 0);
-        ctx->CSSetUnorderedAccessViews(0, 1, &uav, 0);
+        ctx->CSSetUnorderedAccessViews(uavSlot, 1, &uav, 0);
         ctx->CSSetShaderResources(0, 3, in);
         ctx->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
         ID3D11ShaderResourceView* none[3] = {};
         ID3D11UnorderedAccessView* nou = 0;
         ctx->CSSetShaderResources(0, 3, none);
-        ctx->CSSetUnorderedAccessViews(0, 1, &nou, 0);
+        ctx->CSSetUnorderedAccessViews(uavSlot, 1, &nou, 0);
     };
 
     // Windows tuning, restored on exit
@@ -200,7 +205,7 @@ static void RunEngine(HINSTANCE inst) {
                 ctx->CopyResource(prev.t.Get(), cur.t.Get());
                 ctx->CopyResource(cur.t.Get(), desk.Get());
                 if (++frames > 1) {
-                    run(estimate.Get(), motion.uav.Get(), 0, (W + 7) / 8, (H + 7) / 8);
+                    run(estimate.Get(), motion.uav.Get(), 0, 0, (W + 7) / 8, (H + 7) / 8);
                     LONGLONG since = info.LastPresentTime.QuadPart - arrive;
                     if (since < freq.QuadPart / 4) interval = (interval * 3 + since) / 4;
                     lastT = 0;
@@ -219,7 +224,7 @@ static void RunEngine(HINSTANCE inst) {
             lastT = t > 1 ? 1 : t;
             float c[4] = { lastT };
             ctx->UpdateSubresource(cb.Get(), 0, 0, c, 0, 0);
-            run(interp.Get(), out.uav.Get(), motion.srv.Get(), W, H);
+            run(interp.Get(), out.uav.Get(), 1, motion.srv.Get(), W, H);
             ctx->CopyResource(back.Get(), out.t.Get());
             swap->Present(0, 0);
         }
@@ -270,7 +275,7 @@ static LRESULT CALLBACK Ui(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     if (m != WM_COMMAND || HIWORD(wp) != BN_CLICKED) return DefWindowProcA(w, m, wp, lp);
     switch (LOWORD(wp)) {
     case 1: {
-        char t[8]; GetWindowTextA(fpsBox, t, 8); OUT_FPS = atoi(t);
+        char t[8]; GetWindowTextA(fpsBox, t, 8); OUT_FPS = std::atoi(t);
         gameMode = SendMessageA(modeBox, BM_GETCHECK, 0, 0) == BST_CHECKED;
         ShowWindow(w, SW_HIDE);
         Sleep(5000);

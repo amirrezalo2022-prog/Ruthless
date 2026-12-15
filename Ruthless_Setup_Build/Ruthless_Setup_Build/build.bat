@@ -24,7 +24,7 @@ if not exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" (
 )
 
 echo [1/2] Compiling Ruthless...
-cl /nologo /O2 /EHsc /MT /std:c++17 ruthless.cpp /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib d3dcompiler.lib user32.lib gdi32.lib shell32.lib advapi32.lib powrprof.lib winmm.lib
+cl /nologo /O2 /EHsc /MT /std:c++17 /Fe:Ruthless.exe ruthless.cpp /link /SUBSYSTEM:WINDOWS /MACHINE:X64 d3d11.lib dxgi.lib d3dcompiler.lib user32.lib gdi32.lib shell32.lib advapi32.lib powrprof.lib winmm.lib
 if errorlevel 1 (
   echo.
   echo Compilation failed. No installer was created.
